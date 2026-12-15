@@ -34,16 +34,16 @@ def get_smtp_creds():
     token = open(os.path.expanduser("/root/.op_service_account_token")).read().strip()
     env = {**os.environ, "OP_SERVICE_ACCOUNT_TOKEN": token}
     raw = subprocess.check_output(
-        ["op", "item", "get", "PPD - SendGrid SMTP (puddi.ng)", "--vault", "ppanda/internal", "--fields", "api_key", "--reveal"],
+        ["op", "item", "get", "PPD - Google SMTP (erpanda)", "--vault", "ppanda/internal", "--fields", "username,password,server,port", "--reveal"],
         env=env,
     ).decode().strip()
-    api_key = raw
+    username, password, server, port = raw.split(",")
     return {
-        "host": "smtp.sendgrid.net",
-        "port": 587,
-        "username": "apikey",
-        "password": api_key,
-        "from_email": "devtime@puddi.ng",
+        "host": server,
+        "port": int(port),
+        "username": username,
+        "password": password,
+        "from_email": username,
     }
 
 

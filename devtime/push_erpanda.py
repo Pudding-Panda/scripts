@@ -8,15 +8,18 @@ Push per-client daily devtime totals to ERPanda (POST /api/internal/devtime-hour
 """
 
 import argparse
+import http.client
 import json
 import os
+import socket
+import ssl
 import subprocess
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from weekly_report_email import fetch_report
 
-ERPANDA_URL = "https://erpanda-api.apps.puddi.ng/api/internal/devtime-hours"
+ERPANDA_HOST = "erpanda-api.apps.puddi.ng"
+ERPANDA_PATH = "/api/internal/devtime-hours"
 TZ = timezone(timedelta(hours=-3))
 
 
@@ -60,14 +63,21 @@ def main():
         print(json.dumps(rows, indent=1))
         return
 
-    req = urllib.request.Request(
-        ERPANDA_URL,
-        data=json.dumps({"days": rows}).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {get_token()}"},
-        method="POST",
+    # The public IP does not hairpin on jenkins, so connect to the local proxy with the real TLS hostname.
+    sock = ssl.create_default_context().wrap_socket(
+        socket.create_connection(("127.0.0.1", 443), timeout=30), server_hostname=ERPANDA_HOST
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        print(f"{first}..{last}: {resp.read().decode()}")
+    conn = http.client.HTTPSConnection(ERPANDA_HOST)
+    conn.sock = sock
+    conn.request(
+        "POST", ERPANDA_PATH, body=json.dumps({"days": rows}),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {get_token()}"},
+    )
+    resp = conn.getresponse()
+    body = resp.read().decode()
+    if resp.status != 200:
+        raise SystemExit(f"ERPanda answered {resp.status}: {body}")
+    print(f"{first}..{last}: {body}")
 
 
 if __name__ == "__main__":

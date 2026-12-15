@@ -21,6 +21,8 @@ from weekly_report_email import fetch_report
 ERPANDA_HOST = "erpanda-api.apps.puddi.ng"
 ERPANDA_PATH = "/api/internal/devtime-hours"
 TZ = timezone(timedelta(hours=-3))
+# First day with the 2026-12-14 hook fix; earlier days hold untagged agent prompts.
+FIRST_CLEAN_DAY = date(2026, 12, 15)
 
 
 def get_token():
@@ -52,6 +54,7 @@ def main():
 
     today = datetime.now(TZ).date()
     first = date.fromisoformat(a.frm) if a.frm else today - timedelta(days=a.days - 1)
+    first = max(first, FIRST_CLEAN_DAY)
     last = date.fromisoformat(a.to) if a.to else today
     rows = []
     d = first

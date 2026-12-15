@@ -29,10 +29,20 @@ fi
 
 event_type="heartbeat"
 case "$prompt" in
-  /loop*|*"<<autonomous-loop"*|*"[loop iteration"*|*"cheduled wakeup"*|"<task-notification>"*)
+  /loop*|*"<<autonomous-loop"*|*"[loop iteration"*|*"cheduled wakeup"*|"<"[a-z]*)
     event_type="auto"
     ;;
 esac
+
+# tmux-conductor records the cksum of each prompt it types into this file.
+sent_file="$HOME/.claude/.devtime/conductor-sent"
+if [ "$event_type" = "heartbeat" ] && [ -n "$prompt" ] && [ -f "$sent_file" ]; then
+  phash=$(printf '%s' "$prompt" | cksum | cut -d' ' -f1)
+  if grep -qx "$phash" "$sent_file" 2>/dev/null; then
+    event_type="auto"
+    grep -vx "$phash" "$sent_file" > "$sent_file.tmp" 2>/dev/null; mv "$sent_file.tmp" "$sent_file"
+  fi
+fi
 
 # A prompt Claude Code re-injects on a timer repeats verbatim, so the same text twice in
 # a row from one session is a loop tick, not a person typing.
